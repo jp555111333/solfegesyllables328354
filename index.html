@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solfège Trainer</title>
+<meta name="claude:search" content="Solfège Trainer is a music-reading quiz. Each question shows a staff with a random clef (treble, bass, alto or tenor), a random major key signature and one note, and you pick its movable-do solfège syllable from Do Re Mi Fa Sol La Ti. Cream paper look with engraved notation, ten-question sessions, a hint button and a results review. Also called a solfege, sight-reading or scale-degree drill.">
+<meta name="theme-color" content="#f5efe3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Solfège">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+/* Design: engraver's paper. Cream ground, ink-dark notation, rosewood accent, brass hairlines. */
+:root{--bg:#f5efe3;--card:#fffdf7;--ink:#211d2b;--soft:#6d6675;--line:#e2d8c4;--accent:#9c2f3f;--accent-ink:#fff;--brass:#b08d4a;--good:#2f7a55;--good-bg:#e3f1e8;--bad:#b3352f;--bad-bg:#f8e3df;--shadow:0 1px 2px rgba(60,40,20,.06),0 12px 32px -12px rgba(60,40,20,.22)}
+@media (prefers-color-scheme:dark){:root{--bg:#17151c;--card:#211e28;--ink:#f1eadb;--soft:#a69fae;--line:#37323f;--accent:#e0707c;--accent-ink:#1c1014;--brass:#c9a765;--good:#74c79b;--good-bg:#1d3329;--bad:#f08a80;--bad-bg:#3b2020;--shadow:0 12px 32px -12px rgba(0,0,0,.6)}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:17px/1.45 "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:720px;margin:0 auto;padding:10px 16px 14px;min-height:100%;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;padding:4px 0 8px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:1.35rem;font-weight:600;letter-spacing:.01em;display:flex;align-items:center;gap:8px}
+h1 svg{width:15px;height:38px;color:var(--accent)}
+h1 em{font-style:italic;color:var(--accent)}
+.ghost{background:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:.9rem;color:var(--soft)}
+.ghost:hover{border-color:var(--brass);color:var(--ink)}
+</style>
+<div class="wrap">
+<header>
+  <h1><svg viewBox="0 -46 27 72" aria-hidden="true"><path id="logoClef" fill="currentColor"/></svg><span>Solf<em>è</em>ge Trainer</span></h1>
+  <button class="ghost" id="aboutBtn">About</button>
+</header>
+
+<style>
+#quiz{flex:1;display:flex;flex-direction:column}
+.meta{display:flex;justify-content:space-between;align-items:center;font-size:.85rem;color:var(--soft);padding:10px 2px 8px;font-variant-numeric:tabular-nums}
+.dots{display:flex;gap:5px}
+.dots i{width:8px;height:8px;border-radius:50%;border:1px solid var(--brass);opacity:.6}
+.dots i.ok{background:var(--good);border-color:var(--good);opacity:1}
+.dots i.no{background:var(--bad);border-color:var(--bad);opacity:1}
+.dots i.now{background:var(--brass);opacity:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:10px 12px 6px;position:relative}
+.card::before{content:"";position:absolute;inset:5px;border:1px solid var(--brass);opacity:.28;border-radius:14px;pointer-events:none}
+.cardtop{display:flex;justify-content:space-between;align-items:center;min-height:30px;padding:0 6px}
+.clefname{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+.staff{display:block;width:100%;height:auto;color:var(--ink)}
+.staff .note{color:var(--accent)}
+.opts.chrom{grid-template-columns:repeat(7,1fr)!important;gap:6px}
+.opts.chrom button{grid-column:var(--c)!important;grid-row:var(--r);font-size:1.08rem!important;padding:10px 0 8px!important;border-radius:11px}
+.opts.chrom button.alt{font-weight:500;font-style:italic;background:color-mix(in srgb,var(--card) 55%,var(--bg))}
+.opts.chrom button.alt.right{background:var(--good-bg)}.opts.chrom button.alt.wrong{background:var(--bad-bg)}
+@media (max-height:640px){.opts.chrom button{padding:6px 0 5px!important}}
+.staff{max-width:540px;margin:0 auto}
+@media (min-width:700px) and (min-height:700px){.actions{margin-top:14px!important}.wrap{max-width:640px!important}}
+.hintline{font-style:italic;color:var(--accent);font-size:.92rem}
+@media (pointer:coarse){.opts button small{display:none}.opts button{padding:13px 0}}
+@media (max-height:640px){.prompt{margin:8px 0 6px!important}.explain{margin:6px 4px 2px!important;font-size:.92rem!important}.meta{padding:6px 2px!important}.card{padding:6px 12px 0!important}.opts button{padding:8px 0 6px!important;font-size:1.2rem!important}header{padding:0 0 4px!important}.actions button{padding:10px!important}}
+.prompt{text-align:center;margin:12px 0 8px;font-size:1.02rem}
+.opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.opts button{grid-column:span 1;background:var(--card);border:1px solid var(--line);border-bottom-width:3px;border-radius:13px;padding:11px 0 9px;font-size:1.3rem;font-weight:600;position:relative;transition:transform .08s,background .15s,border-color .15s}
+.opts button small{display:block;font-size:.62rem;font-weight:400;color:var(--soft);letter-spacing:.1em;margin-top:1px}
+.opts button:hover:not(:disabled){border-color:var(--brass)}
+.opts button:active:not(:disabled){transform:translateY(2px)}
+.opts button:disabled{cursor:default}
+.opts button.right{background:var(--good-bg);border-color:var(--good);color:var(--good)}
+.opts button.wrong{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.opts button.dim{opacity:.45}
+@media (max-width:559px){.opts{grid-template-columns:repeat(12,1fr)}.opts button{grid-column:span 3}.opts button:nth-child(n+5){grid-column:span 4}}
+@media (min-width:560px){.opts{grid-template-columns:repeat(7,1fr)}}
+.explain{min-height:3.1em;text-align:center;margin:10px 4px 6px;font-size:.98rem}
+.explain b{color:var(--accent)}
+.explain .tag{font-weight:700;margin-right:4px}
+.explain .tag.ok{color:var(--good)}.explain .tag.no{color:var(--bad)}
+.actions{display:flex;gap:8px;margin-top:auto;padding-top:6px}
+.actions button{flex:1;border-radius:13px;padding:12px;font-size:1rem;border:1px solid var(--line);background:var(--card);position:relative;overflow:hidden}
+.actions .primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600;flex:2}
+.actions .primary .bar{position:absolute;left:0;bottom:0;height:4px;background:currentColor;opacity:.45;width:0}
+.actions button:disabled{opacity:.35;cursor:default}
+</style>
+<main id="quiz">
+  <div class="meta"><span id="count">Question 1 of 10</span><span class="dots" id="dots"></span></div>
+  <div class="card">
+    <div class="cardtop"><span class="clefname" id="clefName"></span><span class="hintline" id="hintLine"></span><button class="ghost" id="hintBtn" title="Show the key (H)">Hint</button></div>
+    <div id="staffBox"></div>
+  </div>
+  <p class="prompt">Which solfège syllable is this note?</p>
+  <div class="opts" id="opts"></div>
+  <div class="explain" id="explain" aria-live="polite"></div>
+  <div class="actions">
+    <button id="pauseBtn" disabled>Pause</button>
+    <button class="primary" id="nextBtn" disabled><span id="nextLbl">Next</span><span class="bar" id="bar"></span></button>
+  </div>
+</main>
+
+<style>
+#results{flex:1}
+.score{text-align:center;padding:22px 0 6px}
+.score .big{font-size:3.2rem;font-weight:600;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.score .word{font-style:italic;font-size:1.3rem;margin-top:4px}
+.again{display:block;margin:14px auto 18px;background:var(--accent);color:var(--accent-ink);border:0;border-radius:13px;padding:12px 28px;font-size:1.05rem;font-weight:600}
+.review{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.review .mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px 8px;text-align:center;font-size:.85rem}
+.review .mini.no{border-color:var(--bad)}
+.review .mini .k{color:var(--soft);font-size:.78rem}
+.review .mini .a b{color:var(--good)}.review .mini.no .a s{color:var(--bad);margin-right:6px}
+</style>
+<section id="results" hidden>
+  <div class="score"><div class="big" id="scoreBig"></div><div class="word" id="scoreWord"></div></div>
+  <button class="again" id="againBtn">Start another</button>
+  <div class="review" id="review"></div>
+</section>
+
+<style>
+#about{flex:1;padding-top:6px}
+#about h2{font-size:1.1rem;margin:20px 0 8px;font-weight:600;color:var(--accent)}
+#about p,#about li{color:var(--ink);font-size:.97rem}
+#about ul{padding-left:1.2em;margin:6px 0}
+.set{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.set .lbl{font-weight:600;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;user-select:none;-webkit-user-select:none}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips label:has(input:checked){background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chips label:has(input:focus-visible){outline:2px solid var(--brass);outline-offset:2px}
+.stepper{display:flex;align-items:center;gap:14px}
+.stepper button{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:1.3rem;line-height:1}
+.stepper output{font-size:1.4rem;font-weight:600;min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
+.fine{color:var(--soft)!important;font-size:.85rem!important}
+table.sol{border-collapse:collapse;width:100%;font-size:.95rem}
+table.sol td,table.sol th{border-bottom:1px solid var(--line);padding:5px 3px;text-align:center}
+table.sol th{font-weight:400;font-size:.78rem;color:var(--soft);text-align:left}
+</style>
+<section id="about" hidden>
+  <h2>Settings</h2>
+  <div class="set"><div class="lbl">Clefs in the draw</div>
+    <div class="chips" id="clefChips"></div></div>
+  <div class="set"><div class="lbl">Questions in a session</div>
+    <div class="stepper"><button id="less" aria-label="Fewer">−</button><output id="sizeOut">10</output><button id="more" aria-label="More">+</button></div></div>
+  <div class="set"><div class="lbl">Accidentals</div>
+    <div class="chips"><label><input type="checkbox" id="chromChk">Include notes with accidentals</label></div>
+    <p class="fine" style="margin:8px 0 0">Some notes then carry a sharp, flat, natural, double sharp or double flat, and the answers add the raised syllables (Di Ri Fi Si Li) and the lowered ones (Ra Me Se Le Te).</p></div>
+  <h2>How it works</h2>
+  <ul>
+    <li>Every question draws a clef, a major key signature (all 15, from seven flats to seven sharps) and a note, each at random.</li>
+    <li>The syllables are movable do: do is the key note of the major key the signature shows, whatever the clef.</li>
+    <li>Tap a syllable or press 1 to 7 (the keys pick the plain syllables). Hint (H) names the key.</li>
+    <li>After a right answer the next question arrives by itself; Pause (P) holds it, Next (Enter) skips the wait. After a wrong answer it waits for Next, so you can study the mistake.</li>
+    <li>With accidentals on, the sign in front of the note raises or lowers it a half step from where the key signature puts it. A natural can do either: it raises a note the key flats, and lowers a note the key sharps.</li>
+  </ul>
+  <table class="sol">
+    <tr><th>Raised</th><td>Di</td><td>Ri</td><td></td><td>Fi</td><td>Si</td><td>Li</td><td></td></tr>
+    <tr><th>In the key</th><td><b>Do</b></td><td><b>Re</b></td><td><b>Mi</b></td><td><b>Fa</b></td><td><b>Sol</b></td><td><b>La</b></td><td><b>Ti</b></td></tr>
+    <tr><th>Lowered</th><td></td><td>Ra</td><td>Me</td><td></td><td>Se</td><td>Le</td><td>Te</td></tr>
+  </table>
+  <h2>What is saved</h2>
+  <p>Only the three settings above, in this browser. No answers are recorded, nothing is sent anywhere, and every session is a fresh start.</p>
+  <p class="fine">Music symbols are drawn from the Bravura font, © Steinberg Media Technologies GmbH, used under the SIL Open Font License 1.1.</p>
+</section>
+</div>
+
+<script>
+"use strict";
+const G = {"gClef":{"d":"M376 -415C374 -427 376 -428 382 -434C398 -449 419 -470 438 -491C522 -583 572 -702 572 -815C572 -902 548 -988 507 -1048C492 -1070 466 -1098 455 -1098C441 -1098 410 -1072 390 -1050C316 -968 292 -843 292 -739C292 -681 299 -616 306 -575C308 -563 309 -561 297 -551C233 -498 164 -437 112 -373C43 -287 0 -194 0 -87C0 87 119 252 364 252C387 252 413 250 433 246C444 244 446 243 448 255C460 322 475 409 475 456C475 604 375 622 316 622C262 622 236 606 236 593C236 586 245 583 268 576C299 567 335 540 335 482C335 427 300 380 239 380C172 380 132 433 132 495C132 560 171 658 322 658C389 658 519 628 519 458C519 401 501 306 490 244C488 232 489 233 503 227C604 187 671 102 671 -11C671 -139 577 -252 430 -252C404 -252 404 -252 401 -270ZM470 -943C503 -943 530 -916 530 -861C530 -792 497 -728 419 -650C403 -634 379 -611 356 -591C349 -585 345 -586 343 -599C339 -625 337 -659 337 -691C337 -847 409 -943 470 -943ZM361 -262C364 -243 364 -244 346 -238C258 -208 201 -129 201 -44C201 46 248 110 316 133C324 136 336 139 343 139C351 139 355 134 355 128C355 121 347 118 340 115C298 97 268 54 268 8C268 -49 307 -92 368 -109C384 -113 386 -112 388 -101L438 197C440 208 439 208 424 211C408 214 388 216 368 216C193 216 80 119 80 -20C80 -79 90 -158 173 -252C233 -319 279 -356 326 -394C336 -402 338 -401 340 -390ZM430 -103C428 -115 429 -118 441 -117C522 -110 589 -42 589 46C589 109 551 160 495 188C483 194 481 194 479 182Z","w":671},"fClef":{"d":"M252 -262C78 -262 0 -135 0 -39C0 41 42 110 123 110C186 110 229 66 229 4C229 -60 182 -100 133 -100C106 -100 96 -93 83 -93C70 -93 67 -101 67 -111C67 -151 127 -224 229 -224C335 -224 381 -120 381 37C381 140 359 260 297 356C237 449 134 534 10 605C1 610 -5 615 -5 623C-5 629 -1 635 8 635C13 635 19 633 25 630C158 565 286 489 392 375C479 281 531 159 531 28C531 -146 425 -262 252 -262ZM629 -180C598 -180 574 -156 574 -125C574 -94 598 -70 629 -70C660 -70 684 -94 684 -125C684 -156 660 -180 629 -180ZM630 71C599 71 576 94 576 125C576 156 599 179 630 179C661 179 684 156 684 125C684 94 661 71 630 71Z","w":684},"cClef":{"d":"M230 -482C230 -496 223 -503 209 -503H208C194 -503 187 -496 187 -482V482C187 496 194 503 208 503H209C223 503 230 496 230 482V44C230 36 235 37 239 38C265 45 307 71 328 184C331 200 337 209 347 209C358 209 363 199 368 182C381 138 404 89 475 89C540 89 558 153 558 284C558 415 535 474 452 474C430 474 410 471 394 466C377 461 367 454 367 447C367 442 383 436 394 432C414 425 434 405 434 367C434 323 405 298 366 298C323 298 289 327 289 380C289 443 344 506 463 506C627 506 699 391 699 287C699 149 623 53 490 53C461 53 442 58 429 62C424 64 418 65 413 65C409 65 404 64 400 61C386 52 364 20 364 0C364 -20 386 -52 400 -61C404 -64 409 -65 413 -65C418 -65 424 -64 429 -62C442 -58 461 -53 490 -53C623 -53 699 -149 699 -287C699 -391 627 -506 463 -506C344 -506 289 -443 289 -380C289 -327 323 -298 366 -298C405 -298 434 -323 434 -367C434 -405 414 -425 394 -432C383 -436 367 -442 367 -447C367 -454 377 -461 394 -466C410 -471 430 -474 452 -474C535 -474 558 -415 558 -284C558 -153 540 -89 475 -89C404 -89 381 -138 368 -182C363 -199 358 -209 347 -209C337 -209 331 -200 328 -184C307 -71 265 -45 239 -38C235 -37 230 -36 230 -44ZM21 -503C7 -503 0 -496 0 -482V482C0 496 7 503 21 503H107C121 503 128 496 128 482V-482C128 -496 121 -503 107 -503Z","w":699},"sharp":{"d":"M237 -118C244 -121 249 -129 249 -135V-206C249 -211 246 -214 242 -214C240 -214 239 -214 237 -213C237 -213 217 -205 212 -204C205 -204 198 -209 198 -217V-339C198 -345 192 -350 184 -350C174 -350 168 -345 168 -339V-209C167 -199 164 -186 155 -180C143 -173 109 -159 92 -155C83 -155 80 -167 80 -175V-295C80 -301 73 -306 66 -306C56 -306 50 -301 50 -295V-160C50 -146 44 -136 38 -133C32 -130 12 -122 12 -122C5 -120 0 -112 0 -106V-35C0 -29 3 -26 8 -26C9 -26 11 -27 12 -27C12 -27 27 -33 34 -37C35 -37 36 -38 37 -38C44 -38 50 -28 50 -20V79C50 90 45 99 39 102C33 104 12 113 12 113C5 115 0 123 0 129V200C0 206 3 209 8 209C9 209 11 208 12 208C12 208 26 202 35 199C36 198 37 198 38 198C45 198 50 209 50 214V337C50 343 56 348 63 348C73 348 80 343 80 337V198C80 185 85 178 90 176L151 151C152 151 154 150 155 150C163 150 168 162 168 168V293C168 299 174 304 181 304C192 304 198 299 198 293V151C198 143 202 131 209 128C216 125 237 117 237 117C244 114 249 106 249 100V29C249 24 246 21 242 21C240 21 239 21 237 22L211 32C205 32 198 26 198 14V-79C198 -86 203 -105 211 -108ZM168 45C162 65 115 85 92 85C86 85 81 83 80 80C78 76 77 54 77 30C77 -1 78 -36 80 -44C82 -61 128 -82 153 -82C160 -82 166 -80 168 -76C170 -71 172 -46 172 -19C172 8 170 36 168 45Z","w":249},"flat":{"d":"M12 170C15 174 18 175 21 175C24 175 27 173 27 173C57 156 81 129 106 112C195 50 226 -11 226 -57C226 -114 182 -150 136 -153C129 -153 122 -152 115 -150C104 -147 92 -143 81 -136C75 -131 64 -122 59 -122C57 -122 56 -122 54 -123C47 -126 43 -133 43 -140C44 -162 50 -402 50 -422C50 -433 41 -439 31 -439C17 -439 1 -429 0 -411C0 -411 4 160 12 170ZM47 81C47 81 44 21 44 -19C44 -35 45 -47 46 -51C50 -63 76 -85 90 -93C99 -98 108 -100 116 -100C126 -100 135 -96 141 -89C151 -78 157 -61 157 -42C157 -24 152 -3 140 18C127 42 98 74 68 93C64 95 61 96 58 96C49 96 47 86 47 81Z","w":226},"head":{"d":"M97 125C186 125 295 43 295 -42C295 -93 255 -125 198 -125C88 -125 0 -44 0 42C0 94 43 125 97 125Z","w":295},"natural":{"d":"M141 -181C139 -181 138 -180 137 -180C137 -180 73 -157 47 -157C41 -157 37 -158 37 -162V-329C37 -336 31 -341 25 -341H12C5 -341 0 -336 0 -329V186C0 192 3 195 8 195C9 195 11 194 12 194C12 194 14 194 15 193C29 187 85 163 114 163C124 163 131 166 131 174V323C131 330 136 335 143 335H156C162 335 168 330 168 323V-179C168 -184 164 -187 160 -187C159 -187 157 -187 156 -186ZM37 -39C37 -53 98 -79 122 -79C128 -79 131 -78 131 -74V29C131 47 74 70 49 70C42 70 37 68 37 64Z","w":168},"dsharp":{"d":"M190 32C179 26 143 6 143 -1C143 -15 176 -30 190 -35C194 -35 198 -34 202 -34C218 -34 233 -38 240 -44C245 -49 247 -64 247 -80C247 -97 244 -115 240 -120C236 -125 220 -127 203 -127C185 -127 167 -125 162 -120C158 -117 157 -99 157 -81C152 -70 136 -34 124 -34C110 -34 94 -67 90 -81C90 -98 87 -116 82 -120C78 -125 62 -127 46 -127C29 -127 11 -125 5 -120C2 -118 0 -101 0 -83C0 -65 2 -47 5 -44C12 -38 30 -34 47 -34C51 -34 54 -35 57 -35C68 -29 104 -9 104 -2C104 11 72 27 58 32H48C30 32 11 34 5 39C2 42 0 59 0 77C0 95 2 113 5 115C12 121 28 125 45 125C60 125 76 122 82 115C88 110 90 93 90 77C90 76 91 74 92 73C98 59 110 31 123 31C136 31 153 63 157 77C157 95 158 112 162 115C169 121 185 125 202 125C218 125 233 122 240 115C245 110 247 95 247 79C247 62 244 44 240 39C235 34 217 32 200 32Z","w":250},"dflat":{"d":"M314 -151C309 -151 305 -151 300 -150C288 -147 277 -141 267 -135C260 -131 252 -122 243 -122C241 -122 239 -122 238 -123C231 -125 228 -132 228 -140C228 -161 234 -402 234 -421C234 -432 225 -437 215 -437C202 -437 186 -428 184 -411C184 -411 185 -274 187 -135C172 -145 155 -151 136 -151H130C125 -151 120 -151 116 -150C104 -147 93 -141 83 -135C75 -131 68 -122 59 -122C57 -122 56 -122 54 -123C47 -125 43 -132 43 -140C43 -161 50 -402 50 -421C50 -432 41 -437 31 -437C17 -437 1 -428 0 -411C0 -411 5 161 12 170C15 174 18 175 21 175C24 175 27 173 27 173C58 157 83 129 106 112C143 86 171 59 190 35C192 110 194 167 197 170C200 174 203 175 205 175C208 175 211 173 211 173C242 157 266 129 289 113C379 50 411 -11 411 -57C411 -113 367 -150 320 -151ZM141 18C128 42 99 73 67 93C64 95 60 96 58 96C50 96 47 86 47 80C47 80 44 21 44 -18C44 -34 45 -46 46 -50C50 -63 77 -85 91 -93C100 -98 109 -100 117 -100C127 -100 135 -97 141 -90C151 -78 157 -61 157 -41C157 -23 152 -2 141 18ZM324 18C312 42 283 73 251 93C247 95 244 96 242 96C234 96 231 86 231 80C231 80 228 11 228 -27C228 -38 228 -47 229 -50C233 -63 260 -85 275 -93C284 -98 293 -100 301 -100C311 -100 319 -97 325 -90C334 -78 340 -61 340 -41C340 -23 335 -3 324 18Z","w":413}};
+const $ = id => document.getElementById(id);
+const SYL = ["Do","Re","Mi","Fa","Sol","La","Ti"];
+const LET = ["C","D","E","F","G","A","B"];
+const SHARP_ORDER = [3,0,4,1,5,2,6];          // F C G D A E B
+const FLAT_ORDER  = [6,2,5,1,4,0,3];          // B E A D G C F
+// bottom = diatonic number (octave*7 + letter) of the bottom staff line; clefAt = staff step the clef sits on
+// sharps / flats = staff steps (0 = bottom line, 8 = top line) of each key-signature sign, in order
+const CLEFS = {
+  treble:{name:"Treble clef",glyph:"gClef",bottom:30,clefAt:2,sharps:[8,5,9,6,3,7,4],flats:[4,7,3,6,2,5,1]},
+  bass:  {name:"Bass clef",  glyph:"fClef",bottom:18,clefAt:6,sharps:[6,3,7,4,1,5,2],flats:[2,5,1,4,0,3,-1]},
+  alto:  {name:"Alto clef",  glyph:"cClef",bottom:24,clefAt:4,sharps:[7,4,8,5,2,6,3],flats:[3,6,2,5,1,4,0]},
+  tenor: {name:"Tenor clef", glyph:"cClef",bottom:22,clefAt:6,sharps:[2,6,3,7,4,8,5],flats:[5,8,4,7,3,6,2]}
+};
+const CLEF_IDS = Object.keys(CLEFS);
+const LOW = -4, HIGH = 12;                    // two ledger lines either side
+
+// ---- theory ----
+const RAISED = {0:"Di",1:"Ri",3:"Fi",4:"Si",5:"Li"}, LOWERED = {1:"Ra",2:"Me",4:"Se",5:"Le",6:"Te"};
+const ACC_TXT = {"-2":" double flat","-1":"♭","0":"","1":"♯","2":" double sharp"};
+const ACC_GLYPH = {"-2":"dflat","-1":"flat","0":"natural","1":"sharp","2":"dsharp"};
+function keyAcc(letter, acc){                 // what the key signature does to a letter: -1, 0 or 1
+  if (acc > 0 && SHARP_ORDER.slice(0, acc).includes(letter)) return 1;
+  if (acc < 0 && FLAT_ORDER.slice(0, -acc).includes(letter)) return -1;
+  return 0;
+}
+function tonicOf(acc){ return acc >= 0 ? (4*acc)%7 : (3*-acc)%7; }
+function keyName(acc){ const t = tonicOf(acc); return LET[t] + ACC_TXT[keyAcc(t, acc)]; }
+function describe(q){
+  const c = CLEFS[q.clef], d = c.bottom + q.step, letter = ((d%7)+7)%7, t = tonicOf(q.acc), degree = (letter - t + 7)%7;
+  const alt = q.alt || 0, inKey = keyAcc(letter, q.acc), tot = inKey + alt;
+  return {degree, alt, base:SYL[degree], syl: alt > 0 ? RAISED[degree] : alt < 0 ? LOWERED[degree] : SYL[degree],
+    plain:LET[letter] + ACC_TXT[inKey], note:LET[letter] + (alt && tot === 0 ? "♮" : ACC_TXT[tot]),
+    sign: alt ? ACC_GLYPH[tot] : null, key:keyName(q.acc), clefName:c.name};
+}
+
+// ---- drawing ----
+const SP = 10, Y0 = 79, yOf = s => Y0 - s*SP/2;
+function glyph(name, x, y, cls){ return `<path ${cls?`class="${cls}" `:""}fill="currentColor" transform="translate(${x} ${y}) scale(.04)" d="${G[name].d}"/>`; }
+function staffSVG(q, label){
+  const c = CLEFS[q.clef]; let s = "";
+  for (let i=0;i<5;i++) s += `<line x1="4" x2="296" y1="${yOf(i*2)}" y2="${yOf(i*2)}" stroke="currentColor" stroke-width="1.2"/>`;
+  s += `<line x1="4" x2="4" y1="${yOf(8)-.6}" y2="${yOf(0)+.6}" stroke="currentColor" stroke-width="1.2"/><line x1="296" x2="296" y1="${yOf(8)-.6}" y2="${yOf(0)+.6}" stroke="currentColor" stroke-width="1.2"/>`;
+  s += glyph(c.glyph, 13, yOf(c.clefAt));
+  const n = Math.abs(q.acc), pos = q.acc>0 ? c.sharps : c.flats, g = q.acc>0 ? "sharp" : "flat", adv = q.acc>0 ? 10.6 : 9.4;
+  for (let i=0;i<n;i++) s += glyph(g, 49 + i*adv, yOf(pos[i]));
+  const x = 190, y = yOf(q.step), w = G.head.w*.04; let nt = "";
+  for (let l=-2; l>=q.step; l-=2) nt += `<line x1="${x-4.5}" x2="${x+w+4.5}" y1="${yOf(l)}" y2="${yOf(l)}" stroke="currentColor" stroke-width="1.6"/>`;
+  for (let l=10; l<=q.step; l+=2) nt += `<line x1="${x-4.5}" x2="${x+w+4.5}" y1="${yOf(l)}" y2="${yOf(l)}" stroke="currentColor" stroke-width="1.6"/>`;
+  const sign = describe(q).sign;
+  if (sign) nt += glyph(sign, x - G[sign].w*.04 - 2.6, y);
+  nt += glyph("head", x, y);
+  const len = Math.max(35, Math.abs(q.step-4)*SP/2);
+  nt += q.step < 4
+    ? `<line x1="${x+w-.6}" x2="${x+w-.6}" y1="${y-1.6}" y2="${y-len}" stroke="currentColor" stroke-width="1.2"/>`
+    : `<line x1="${x+.6}" x2="${x+.6}" y1="${y+1.6}" y2="${y+len}" stroke="currentColor" stroke-width="1.2"/>`;
+  s += `<g class="note">${nt}</g>`;
+  return `<svg class="staff" viewBox="0 8 300 104" role="img" aria-label="${label||"Staff with a clef, key signature and one note"}">${s}</svg>`;
+}
+
+// ---- settings (the only thing kept in the browser) ----
+const KEY = "solfege-quiz-settings";
+let settings = {clefs:CLEF_IDS.slice(), size:10, chromatic:false};
+try {
+  const v = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (v && Array.isArray(v.clefs)) { const c = v.clefs.filter(x => CLEFS[x]); if (c.length) settings.clefs = c; }
+  if (v && Number.isInteger(v.size) && v.size >= 5 && v.size <= 30) settings.size = v.size;
+  if (v && typeof v.chromatic === "boolean") settings.chromatic = v.chromatic;
+} catch(e){}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch(e){} }
+
+// ---- session ----
+const rnd = n => Math.floor(Math.random()*n);
+function draw(prev){
+  let q;
+  do {
+    q = {clef:settings.clefs[rnd(settings.clefs.length)], acc:rnd(15)-7, step:LOW + rnd(HIGH-LOW+1), alt:0};
+    if (settings.chromatic) {                 // plain, raised or lowered: whichever this scale degree has a syllable for
+      const deg = describe(q).degree, alts = [0];
+      if (RAISED[deg]) alts.push(1); if (LOWERED[deg]) alts.push(-1);
+      q.alt = alts[rnd(alts.length)];
+    }
+  } while (prev && q.clef===prev.clef && q.acc===prev.acc && q.step===prev.step && q.alt===prev.alt);
+  return q;
+}
+let S, timer = null, t0 = 0, left = 0, total = 0, paused = false, auto = false;
+function newSession(){
+  stopTimer(); S = {qs:[], i:0, picks:[], chromatic:settings.chromatic};
+  for (let i=0;i<settings.size;i++) S.qs.push(draw(S.qs[i-1]));
+  $("results").hidden = true; show("quiz"); render();
+}
+function render(){
+  const q = S.qs[S.i], d = describe(q);
+  $("count").textContent = `Question ${S.i+1} of ${S.qs.length}`;
+  $("dots").innerHTML = S.qs.map((_,k)=>`<i class="${k<S.picks.length?(S.picks[k]===describe(S.qs[k]).syl?"ok":"no"):k===S.i?"now":""}"></i>`).join("");
+  $("clefName").textContent = d.clefName;
+  $("staffBox").innerHTML = staffSVG(q);
+  $("hintLine").textContent = ""; $("hintBtn").hidden = false;
+  $("opts").className = "opts" + (S.chromatic ? " chrom" : "");
+  $("opts").innerHTML = SYL.map((s,k)=> !S.chromatic ? `<button data-s="${s}">${s}<small>${k+1}</small></button>` :
+    (RAISED[k] ? `<button class="alt" data-s="${RAISED[k]}" style="--c:${k+1};--r:1">${RAISED[k]}</button>` : "") +
+    `<button data-s="${s}" style="--c:${k+1};--r:2">${s}</button>` +
+    (LOWERED[k] ? `<button class="alt" data-s="${LOWERED[k]}" style="--c:${k+1};--r:3">${LOWERED[k]}</button>` : "")).join("");
+  auto = false;
+  $("explain").innerHTML = "";
+  $("nextBtn").disabled = true; $("pauseBtn").disabled = true; $("pauseBtn").textContent = "Pause";
+  $("nextLbl").textContent = "Next"; $("bar").style.width = "0";
+}
+function hint(){
+  if (S.picks.length > S.i || !$("results").hidden || !$("about").hidden) return;
+  const d = describe(S.qs[S.i]);
+  $("hintLine").textContent = `${d.key} major: do is ${d.key}`; $("hintBtn").hidden = true;
+}
+function answer(s){
+  if (S.picks.length > S.i) return;
+  const q = S.qs[S.i], d = describe(q), ok = s === d.syl;
+  S.picks.push(s);
+  [...$("opts").children].forEach(b=>{ b.disabled = true; b.classList.add(b.dataset.s===d.syl ? "right" : b.dataset.s===s ? "wrong" : "dim"); });
+  $("hintBtn").hidden = true; $("hintLine").textContent = `${d.key} major`;
+  $("explain").innerHTML = `<span class="tag ${ok?"ok":"no"}">${ok?"Yes.":"Not quite."}</span> The note is <b>${d.note}</b>. In <b>${d.key} major</b> ` +
+    (d.alt ? `${d.plain} is ${d.base}; ${d.alt>0?"raised":"lowered"} a half step it is <b>${d.syl}</b>.` : `do is ${d.key}, so ${d.note} is <b>${d.syl}</b>.`);
+  $("dots").children[S.i].className = ok ? "ok" : "no";
+  $("nextBtn").disabled = false;
+  $("nextLbl").textContent = S.i === S.qs.length-1 ? "See results" : "Next";
+  // a right answer moves on by itself; a wrong one waits for Next so it can be studied
+  if (ok) { $("pauseBtn").disabled = false; total = left = 2000; paused = false; auto = true; startTimer(); }
+}
+function startTimer(){ t0 = performance.now(); timer = requestAnimationFrame(tick); }
+function stopTimer(){ if (timer) cancelAnimationFrame(timer); timer = null; }
+function tick(now){
+  const rem = left - (now - t0);
+  $("bar").style.width = Math.min(100, 100*(1 - rem/total)) + "%";
+  if (rem <= 0) { timer = null; next(); } else timer = requestAnimationFrame(tick);
+}
+function hold(){ if (timer) { left -= performance.now() - t0; stopTimer(); } }
+function togglePause(){
+  if ($("pauseBtn").disabled) return;
+  if (paused) { paused = false; $("pauseBtn").textContent = "Pause"; startTimer(); }
+  else { paused = true; hold(); $("pauseBtn").textContent = "Resume"; }
+}
+function next(){
+  if (S.picks.length <= S.i) return;
+  stopTimer();
+  if (S.i === S.qs.length-1) return results();
+  S.i++; render();
+}
+function results(){
+  const right = S.qs.filter((q,k)=>S.picks[k]===describe(q).syl).length, n = S.qs.length, r = right/n;
+  $("scoreBig").textContent = `${right} / ${n}`;
+  $("scoreWord").textContent = r===1 ? "Bravissimo!" : r>=.8 ? "Bravo!" : r>=.5 ? "Bene. Ancora una volta?" : "Da capo!";
+  $("review").innerHTML = S.qs.map((q,k)=>{ const d = describe(q), ok = S.picks[k]===d.syl;
+    return `<div class="mini ${ok?"":"no"}">${staffSVG(q, `${d.clefName}, ${d.key} major, ${d.note}`)}<div class="k">${d.clefName} · ${d.key} major · ${d.note}</div><div class="a">${ok?"":`<s>${S.picks[k]}</s>`}<b>${d.syl}</b></div></div>`; }).join("");
+  show("results");
+}
+
+// ---- screens ----
+let before = "quiz";
+function show(which){
+  for (const id of ["quiz","results","about"]) $(id).hidden = id !== which;
+  $("aboutBtn").textContent = which === "about" ? "Back to quiz" : "About";
+  window.scrollTo(0,0);
+}
+let dirty = false;
+$("aboutBtn").onclick = () => {
+  if ($("about").hidden) { before = $("results").hidden ? "quiz" : "results"; hold(); show("about"); }
+  else if (dirty) { dirty = false; newSession(); }
+  else { show(before); if (before==="quiz" && auto && !paused) startTimer(); }
+};
+$("clefChips").innerHTML = CLEF_IDS.map(id=>`<label><input type="checkbox" value="${id}" ${settings.clefs.includes(id)?"checked":""}>${CLEFS[id].name.replace(" clef","")}</label>`).join("");
+$("clefChips").onchange = e => {
+  const on = [...$("clefChips").querySelectorAll("input:checked")].map(i=>i.value);
+  if (!on.length) { e.target.checked = true; return; }   // at least one clef
+  settings.clefs = on; save(); dirty = true;
+};
+$("chromChk").checked = settings.chromatic;
+$("chromChk").onchange = e => { settings.chromatic = e.target.checked; save(); dirty = true; };
+function setSize(n){ settings.size = Math.max(5, Math.min(30, n)); $("sizeOut").textContent = settings.size; $("less").disabled = settings.size<=5; $("more").disabled = settings.size>=30; }
+$("less").onclick = () => { setSize(settings.size-1); save(); dirty = true; };
+$("more").onclick = () => { setSize(settings.size+1); save(); dirty = true; };
+setSize(settings.size);
+
+$("opts").onclick = e => { const b = e.target.closest("button"); if (b && !b.disabled) answer(b.dataset.s); };
+$("hintBtn").onclick = hint; $("nextBtn").onclick = next; $("pauseBtn").onclick = togglePause; $("againBtn").onclick = newSession;
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!$("about").hidden) { if (e.key === "Escape") $("aboutBtn").click(); return; }
+  if (!$("results").hidden) { if (e.key === "Enter") { e.preventDefault(); newSession(); } return; }
+  if (e.key >= "1" && e.key <= "7") answer(SYL[+e.key - 1]);
+  else if (e.key === "Enter") { e.preventDefault(); next(); }
+  else if (e.key === "p" || e.key === "P") togglePause();
+  else if (e.key === "h" || e.key === "H") hint();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) hold();
+  else if (!$("quiz").hidden && auto && !paused && !timer) startTimer();
+});
+$("logoClef").setAttribute("d", G.gClef.d); $("logoClef").setAttribute("transform", "scale(.04)");
+newSession();
+window.__solfege = {describe, settings, CLEFS, staffSVG, get S(){return S;}};
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  try { navigator.serviceWorker.register("sw.js").catch(()=>{}); } catch(e){}
+}
+</script>
+</body>
+</html>
