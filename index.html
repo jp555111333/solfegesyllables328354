@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Solfège Trainer</title>
-<meta name="claude:search" content="Solfège Trainer is a music-reading quiz. Each question shows a staff with a random clef (treble, bass, alto or tenor), a random major key signature and one note, and you pick its movable-do solfège syllable from Do Re Mi Fa Sol La Ti. Cream paper look with engraved notation, ten-question sessions, a hint button and a results review. Also called a solfege, sight-reading or scale-degree drill.">
+<meta name="claude:search" content="Solfège Trainer is a music-reading quiz. Each question shows a staff with a random clef (treble, bass, alto or tenor), a random major key signature and one note, and you pick its movable-do solfège syllable from Do Re Mi Fa Sol La Ti. Cream paper look with engraved notation, ten-question sessions and a results review, with options for minor keys, chords, accidentals and a key named in words. Also called a solfege, sight-reading or scale-degree drill.">
 <meta name="theme-color" content="#f5efe3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Solfège">
@@ -96,7 +96,7 @@ body.tapnext{cursor:pointer}
 <main id="quiz">
   <div class="meta"><span id="count">Question 1 of 10</span><span class="dots" id="dots"></span></div>
   <div class="card">
-    <div class="cardtop"><span class="clefname" id="clefName"></span><span class="keytag" id="keyTag"></span><span class="hintline" id="hintLine"></span><button class="ghost" id="hintBtn" title="Show the key (H)">Hint</button></div>
+    <div class="cardtop"><span class="clefname" id="clefName"></span><span class="keytag" id="keyTag"></span></div>
     <div id="staffBox"></div>
   </div>
   <p class="prompt" id="prompt">Which solfège syllable is this note?</p>
@@ -154,7 +154,9 @@ table.sol th{font-weight:400;font-size:.78rem;color:var(--soft);text-align:left}
     <div class="stepper"><button id="less" aria-label="Fewer">−</button><output id="sizeOut">10</output><button id="more" aria-label="More">+</button></div></div>
   <div class="set"><div class="lbl">Keys</div>
     <div class="chips" id="modeChips"><label><input type="checkbox" value="major">Major</label><label><input type="checkbox" value="minor">Minor</label></div>
-    <p class="fine" style="margin:8px 0 0">Minor is do-based: do is the key note of the minor key, and its scale is Do Re Me Fa Sol Le Te. The card says "Minor key" or "Major key", since the signature alone cannot tell you.</p></div>
+    <div class="lbl" style="margin-top:12px">Minor keys are sung</div>
+    <div class="chips" id="sysChips"><label><input type="radio" name="minorSys" value="do">Do-based</label><label><input type="radio" name="minorSys" value="la">La-based</label></div>
+    <p class="fine" style="margin:8px 0 0">Do-based: the minor key note is do, and the scale is Do Re Me Fa Sol Le Te. La-based: the minor key note is la, and the scale is La Ti Do Re Mi Fa Sol, the same syllables as the major key with that signature. The card says "Minor key" or "Major key", since the signature alone cannot tell you.</p></div>
   <div class="set"><div class="lbl">Chords</div>
     <div class="chips"><label><input type="checkbox" id="chordChk">Two or three notes at once</label></div>
     <p class="fine" style="margin:8px 0 0">Name the notes one at a time, lowest first. The note you are on is coloured; every note must be right.</p></div>
@@ -167,8 +169,8 @@ table.sol th{font-weight:400;font-size:.78rem;color:var(--soft);text-align:left}
   <h2>How it works</h2>
   <ul>
     <li>Every question draws a clef, a key signature (all 15, from seven flats to seven sharps) and a note, each at random.</li>
-    <li>The syllables are movable do: do is the key note of the key, major or minor, whatever the clef.</li>
-    <li>Tap a syllable or press 1 to 7 (the keys pick the plain syllables). Hint (H) names the key.</li>
+    <li>The syllables are movable do: do is the key note of a major key, whatever the clef. For minor keys you choose do-based or la-based above.</li>
+    <li>Tap a syllable or press 1 to 7 (the keys pick the plain syllables).</li>
     <li>After a right answer the next question arrives by itself; Pause (P) holds it. After a wrong answer it waits, so you can study the mistake.</li>
     <li>You never need the Next button: once you have answered, tap any empty part of the screen (or press Enter or Space) to move on at once.</li>
     <li>With accidentals on, the sign in front of the note raises or lowers it a half step from where the key signature puts it. A natural can do either: it raises a note the key flats, and lowers a note the key sharps.</li>
@@ -207,8 +209,10 @@ const LOW = -4, HIGH = 12;                    // two ledger lines either side
 // ---- theory ----
 // A question is {clef, sig, key:{sig, minor}, notes:[{step, alt}]}.
 //   sig      the key signature drawn on the staff, -7 (seven flats) to 7 (seven sharps)
-//   key      the key the syllables are counted in: key.sig is the signature that key would have, and
-//            key.minor says whether do is its minor key note (do-based minor) or its major one.
+//   key      the key the syllables are counted in: key.sig is the signature that key would have,
+//            key.minor says whether it is the minor key with that signature, and key.la says how a minor
+//            key is sung: la-based (its key note is la, so do is the relative major's key note and the
+//            syllables are those of the major key) or do-based (its key note is do: Do Re Me Fa Sol Le Te).
 //            Normally key.sig === sig; with "key given in words" it differs.
 //   alt      what is done to the note relative to that key's own scale: -1 lowered, 0 in the key, 1 raised
 // Syllable for each scale step (counted from do), by half steps away from the MAJOR scale on do.
@@ -221,18 +225,23 @@ function sigAcc(letter, sig){                 // what a key signature does to a 
   if (sig < 0 && FLAT_ORDER.slice(0, -sig).includes(letter)) return -1;
   return 0;
 }
-function tonicOf(key){ const maj = key.sig >= 0 ? (4*key.sig)%7 : (3*-key.sig)%7; return key.minor ? (maj+5)%7 : maj; }
-function keyName(key){ const t = tonicOf(key); return LET[t] + ACC_TXT[sigAcc(t, key.sig)]; }
-const relMajor = (key, degree, alt) => alt + (key.minor && MINOR_STEPS.includes(degree) ? -1 : 0);
+const majTonic = sig => sig >= 0 ? (4*sig)%7 : (3*-sig)%7;
+const doMinor = key => key.minor && !key.la;
+function tonicOf(key){ return key.minor ? (majTonic(key.sig)+5)%7 : majTonic(key.sig); }     // the key note
+function doOf(key){ return doMinor(key) ? tonicOf(key) : majTonic(key.sig); }               // the note sung as do
+const nameOf = (letter, sig) => LET[letter] + ACC_TXT[sigAcc(letter, sig)];
+function keyName(key){ return nameOf(tonicOf(key), key.sig); }
+const relMajor = (key, degree, alt) => alt + (doMinor(key) && MINOR_STEPS.includes(degree) ? -1 : 0);
 function describeNote(q, n){
-  const d = CLEFS[q.clef].bottom + n.step, letter = ((d%7)+7)%7, degree = (letter - tonicOf(q.key) + 7)%7;
+  const d = CLEFS[q.clef].bottom + n.step, letter = ((d%7)+7)%7, degree = (letter - doOf(q.key) + 7)%7;
   const inKey = sigAcc(letter, q.key.sig), tot = inKey + n.alt, drawn = tot !== sigAcc(letter, q.sig);
   return {step:n.step, alt:n.alt, degree, syl:TABLE[degree][relMajor(q.key, degree, n.alt)], base:TABLE[degree][relMajor(q.key, degree, 0)],
     plain:LET[letter] + ACC_TXT[inKey], note:LET[letter] + (tot === 0 ? (drawn ? "♮" : "") : ACC_TXT[tot]), sign: drawn ? ACC_GLYPH[tot] : null};
 }
 function describe(q){
-  const k = keyName(q.key);
+  const k = keyName(q.key), dn = nameOf(doOf(q.key), q.key.sig), la = !!(q.key.minor && q.key.la);
   return {key:k, mode:q.key.minor ? "minor" : "major", keyFull:k + (q.key.minor ? " minor" : " major"), stated:q.key.sig !== q.sig,
+    la, doName:dn, where: la ? `la is ${k} and do is ${dn}` : `do is ${dn}`,
     clefName:CLEFS[q.clef].name, notes:q.notes.map(n => describeNote(q, n))};
 }
 
@@ -273,13 +282,14 @@ function staffSVG(q, o){
 
 // ---- settings (the only thing kept in the browser) ----
 const KEY = "solfege-quiz-settings";
-let settings = {clefs:CLEF_IDS.slice(), size:10, chromatic:false, modes:["major"], chord:false, stated:false};
+let settings = {clefs:CLEF_IDS.slice(), size:10, chromatic:false, modes:["major"], minorSys:"do", chord:false, stated:false};
 try {
   const v = JSON.parse(localStorage.getItem(KEY) || "null");
   if (v && Array.isArray(v.clefs)) { const c = v.clefs.filter(x => CLEFS[x]); if (c.length) settings.clefs = c; }
   if (v && Number.isInteger(v.size) && v.size >= 5 && v.size <= 30) settings.size = v.size;
   if (v && typeof v.chromatic === "boolean") settings.chromatic = v.chromatic;
   if (v && Array.isArray(v.modes)) { const m = ["major","minor"].filter(x => v.modes.includes(x)); if (m.length) settings.modes = m; }
+  if (v && (v.minorSys === "do" || v.minorSys === "la")) settings.minorSys = v.minorSys;
   if (v && typeof v.chord === "boolean") settings.chord = v.chord;
   if (v && typeof v.stated === "boolean") settings.stated = v.stated;
 } catch(e){}
@@ -293,7 +303,7 @@ function draw(prev){
     const sig = rnd(15)-7, minor = settings.modes[rnd(settings.modes.length)] === "minor";
     let ksig = sig;
     if (settings.stated) do { ksig = rnd(15)-7; } while (ksig === sig);     // a named key never has the signature shown
-    q = {clef:settings.clefs[rnd(settings.clefs.length)], sig, key:{sig:ksig, minor}, notes:[]};
+    q = {clef:settings.clefs[rnd(settings.clefs.length)], sig, key:{sig:ksig, minor, la:minor && settings.minorSys === "la"}, notes:[]};
     // staff steps: one note anywhere; a chord is 2 or 3 notes, each a third to a sixth above the last
     const gaps = []; if (settings.chord) for (let i = 1 + rnd(2); i > 0; i--) gaps.push(2 + rnd(4));
     let step = LOW + rnd(HIGH - LOW + 1 - gaps.reduce((a,b)=>a+b, 0));
@@ -318,9 +328,11 @@ let S, timer = null, t0 = 0, left = 0, total = 0, paused = false, auto = false, 
 const answered = () => S.ok.length > S.i;
 function newSession(){
   stopTimer();
-  const both = settings.modes.length > 1;
-  S = {qs:[], i:0, picks:[], ok:[], full:settings.chromatic || both, minorOnly:!both && settings.modes[0] === "minor", showMode:settings.modes.includes("minor")};
-  S.plain = S.minorOnly && !S.full ? MINOR7 : SYL;
+  // Do-based minor needs Me, Le and Te: alone it gets its own seven buttons, mixed with major it needs all 17.
+  // La-based minor uses the major syllables, so it changes nothing here.
+  const both = settings.modes.length > 1, dm = settings.modes.includes("minor") && settings.minorSys === "do";
+  S = {qs:[], i:0, picks:[], ok:[], full:settings.chromatic || (both && dm), showMode:settings.modes.includes("minor")};
+  S.plain = dm && !S.full ? MINOR7 : SYL;
   for (let i=0;i<settings.size;i++) S.qs.push(draw(S.qs[i-1]));
   $("results").hidden = true; show("quiz"); render();
 }
@@ -337,7 +349,6 @@ function render(){
   $("clefName").textContent = d.clefName;
   $("keyTag").textContent = d.stated ? `Key: ${d.keyFull}` : S.showMode ? (d.mode === "minor" ? "Minor key" : "Major key") : "";
   drawStaff();
-  $("hintLine").textContent = ""; $("hintBtn").hidden = d.stated;              // a named key needs no hint
   $("prompt").textContent = q.notes.length === 1 ? "Which solfège syllable is this note?" : `Name the ${q.notes.length} notes, lowest first.`;
   $("opts").className = "opts" + (S.full ? " chrom" : "");
   $("opts").innerHTML = SYL.map((s,k)=> !S.full ? `<button data-s="${S.plain[k]}">${S.plain[k]}<small>${k+1}</small></button>` :
@@ -349,12 +360,6 @@ function render(){
   $("nextLbl").textContent = "Next"; $("bar").style.width = "0";
   auto = false; document.body.classList.remove("tapnext");
 }
-function hint(){
-  if (answered() || !$("results").hidden || !$("about").hidden || $("hintBtn").hidden) return;
-  const d = describe(S.qs[S.i]);
-  $("hintLine").textContent = `${d.keyFull}: do is ${d.key}`; $("hintBtn").hidden = true;
-  if (!d.stated) $("keyTag").textContent = "";
-}
 function answer(s){
   if (answered()) return;
   const q = S.qs[S.i], d = describe(q), p = S.picks[S.i], n = q.notes.length, now = performance.now();
@@ -365,12 +370,11 @@ function answer(s){
   S.ok.push(ok); answeredAt = now; document.body.classList.add("tapnext");
   drawStaff();
   [...$("opts").children].forEach(b=>{ b.disabled = true; b.classList.add(want.includes(b.dataset.s) ? "right" : p.includes(b.dataset.s) ? "wrong" : "dim"); });
-  $("hintBtn").hidden = true; $("hintLine").textContent = d.stated ? "" : d.keyFull; if (!d.stated) $("keyTag").textContent = "";
   const tag = `<span class="tag ${ok?"ok":"no"}">${ok?"Yes.":"Not quite."}</span> `, x = d.notes[0];
   $("explain").innerHTML = tag + (n > 1
-    ? `In <b>${d.keyFull}</b> do is ${d.key}: ` + d.notes.map(y => `${y.note} is <b>${y.syl}</b>`).join(", ") + "." + (ok ? "" : ` You said ${p.join(", ")}.`)
+    ? `In <b>${d.keyFull}</b> ${d.where}: ` + d.notes.map(y => `${y.note} is <b>${y.syl}</b>`).join(", ") + "." + (ok ? "" : ` You said ${p.join(", ")}.`)
     : `The note is <b>${x.note}</b>. In <b>${d.keyFull}</b> ` +
-      (x.alt ? `${x.plain} is ${x.base}; ${x.alt>0?"raised":"lowered"} a half step it is <b>${x.syl}</b>.` : `do is ${d.key}, so ${x.note} is <b>${x.syl}</b>.`));
+      (x.alt ? `${x.plain} is ${x.base}; ${x.alt>0?"raised":"lowered"} a half step it is <b>${x.syl}</b>.` : `${d.where}, so ${x.note} is <b>${x.syl}</b>.`));
   $("dots").children[S.i].className = ok ? "ok" : "no";
   $("nextBtn").disabled = false;
   $("nextLbl").textContent = (S.i === S.qs.length-1 ? "Results" : "Next") + " · tap anywhere";
@@ -426,6 +430,8 @@ $("clefChips").onchange = e => {
   settings.clefs = on; save(); dirty = true;
 };
 $("modeChips").querySelectorAll("input").forEach(i => { i.checked = settings.modes.includes(i.value); });
+$("sysChips").querySelectorAll("input").forEach(i => { i.checked = i.value === settings.minorSys; });
+$("sysChips").onchange = e => { settings.minorSys = e.target.value; save(); dirty = true; };
 $("modeChips").onchange = e => {
   const on = [...$("modeChips").querySelectorAll("input:checked")].map(i=>i.value);
   if (!on.length) { e.target.checked = true; return; }   // at least one kind of key
@@ -441,7 +447,7 @@ $("more").onclick = () => { setSize(settings.size+1); save(); dirty = true; };
 setSize(settings.size);
 
 $("opts").onclick = e => { const b = e.target.closest("button"); if (b && !b.disabled) answer(b.dataset.s); };
-$("hintBtn").onclick = hint; $("nextBtn").onclick = next; $("pauseBtn").onclick = togglePause; $("againBtn").onclick = newSession;
+$("nextBtn").onclick = next; $("pauseBtn").onclick = togglePause; $("againBtn").onclick = newSession;
 // House rule for all the user's apps: once a question is answered, a tap on any empty part of the
 // screen is Next (it skips the wait after a right answer and moves on after a wrong one).
 // Buttons and the block of answer buttons are not empty space; neither is the first 0.4 s after answering.
@@ -458,7 +464,6 @@ document.addEventListener("keydown", e => {
   if (e.key >= "1" && e.key <= "7") answer(S.plain[+e.key - 1]);
   else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); next(); }
   else if (e.key === "p" || e.key === "P") togglePause();
-  else if (e.key === "h" || e.key === "H") hint();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) hold();
